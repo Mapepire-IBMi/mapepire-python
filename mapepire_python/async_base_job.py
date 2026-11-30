@@ -83,7 +83,7 @@ class AsyncBaseJob(BaseJob):
         logger.debug("sending data: %s", content)
         req = json.loads(content)
         if self.socket is None:
-            raise RuntimeError("Socket is not connected")
+            raise OperationalError("Socket is not connected")
         req_id = req["id"]
         # Register the pending future *before* awaiting the socket so the
         # in-flight count (and Busy status) is reflected synchronously, before

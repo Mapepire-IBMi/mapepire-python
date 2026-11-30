@@ -52,6 +52,8 @@ class Cursor(pep249.CursorConnectionMixin, pep249.IterableCursorMixin, pep249.Tr
     max_rows = 2147483647
     # Rows requested per round trip when fetchone() (and so iteration) needs more data.
     fetch_size = 100
+    # Most rows asked for in one sqlmore, so fetchall() never pulls the whole result set in one message.
+    max_fetch_size = 10_000
 
     def __init__(self, connection: "Connection", job: SQLJob) -> None:
         super().__init__()
@@ -210,7 +212,8 @@ class Cursor(pep249.CursorConnectionMixin, pep249.IterableCursorMixin, pep249.Tr
         """Return up to ``size`` rows of the current query as tuples.
 
         Buffered rows are served first; the server is only asked for more once
-        the buffer is empty, and then for at least ``batch_size`` rows. Once the
+        the buffer is empty, and then for at least ``batch_size`` and at most
+        ``max_fetch_size`` rows. Once the
         result set is exhausted this returns what it has (possibly ``[]``)
         instead of raising.
         """
@@ -222,7 +225,8 @@ class Cursor(pep249.CursorConnectionMixin, pep249.IterableCursorMixin, pep249.Tr
             if not state.rows:
                 if self.query.state == QueryState.RUN_DONE:
                     break
-                res = self.query.fetch_more(rows_to_fetch=max(size - len(rows), batch_size))
+                rows_to_fetch = min(max(size - len(rows), batch_size), self.max_fetch_size)
+                res = self.query.fetch_more(rows_to_fetch=rows_to_fetch)
                 if not res.data:
                     break
                 state.rows.extend(res.data)

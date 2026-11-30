@@ -3,6 +3,8 @@ import json
 import logging
 from typing import Any, Dict, Mapping, Optional, Protocol, Sequence, Union
 
+from pep249 import OperationalError
+
 from mapepire_python.client.query import QueryState
 from mapepire_python.data_types import (
     BaseRequest,
@@ -177,7 +179,7 @@ class PoolQuery:
 
     async def close(self):
         if not self.job.socket:
-            raise Exception("SQL Job not connected")
+            raise OperationalError("SQL Job not connected")
         logger.debug("Closing async query: correlation_id=%s", self._correlation_id)
         if self._correlation_id and self.state is not QueryState.RUN_DONE:
             self.state = QueryState.RUN_DONE

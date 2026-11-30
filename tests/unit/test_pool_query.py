@@ -11,7 +11,7 @@ fetch_more() and close().
 import json
 
 import pytest
-from pep249 import IntegrityError
+from pep249 import IntegrityError, OperationalError
 
 from mapepire_python import QueryOptions
 from mapepire_python.asyncio.cursor import AsyncCursor
@@ -257,7 +257,7 @@ class TestClose:
         job = _FakeAsyncJob()
         job.socket = None  # not connected
         query = PoolQuery(job, "SELECT 1", QueryOptions())
-        with pytest.raises(Exception, match="not connected"):
+        with pytest.raises(OperationalError, match="not connected"):
             await query.close()
 
 

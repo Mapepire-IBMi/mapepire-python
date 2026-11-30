@@ -13,6 +13,8 @@ class AsyncWebSocketConnection(BaseConnection):
             self.uri,
             additional_headers=self.headers,
             open_timeout=10,
+            # Response size is bounded by rows requested, not bytes; the 1 MiB default drops wide pages.
+            max_size=None,
             ssl=self._create_ssl_context(self.db2_server),
         )
         return websocket
