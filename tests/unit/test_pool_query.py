@@ -269,6 +269,24 @@ class TestAsyncCursor:
         await cursor.execute("SELECT 1 AS A, 2 AS A FROM SYSIBM.SYSDUMMY1")
         assert json.loads(job.sent[0])["terse"] is True
 
+    @pytest.mark.parametrize(
+        "fetch, args, requested", [("fetchmany", (3,), [2, 1]), ("fetchall", (), [2, 2])]
+    )
+    async def test_fetch_requests_at_most_max_fetch_size_rows(
+        self, make_query_result, make_sql_more_response, fetch, args, requested
+    ):
+        job = _job(
+            make_query_result(is_done=False, has_results=True),
+            make_sql_more_response(data=[[1], [2]], is_done=False),
+            make_sql_more_response(data=[[3]], is_done=True),
+        )
+        job.query = lambda sql, opts: PoolQuery(job, sql, opts)
+        cursor = AsyncCursor(_FakeAsyncJob(), job)
+        cursor.max_fetch_size = 2
+        await cursor.execute("SELECT * FROM T")
+        assert await getattr(cursor, fetch)(*args) == [(1,), (2,), (3,)]
+        assert [json.loads(m)["rows"] for m in job.sent[1:]] == requested
+
     async def test_duplicate_key_raises_integrity_error(self, make_error_query_result):
         job = _job(make_error_query_result(sql_state="23505", sql_rc=-803))
         job.query = lambda sql, opts: PoolQuery(job, sql, opts)

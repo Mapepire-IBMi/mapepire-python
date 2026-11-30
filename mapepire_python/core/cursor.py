@@ -53,7 +53,7 @@ class Cursor(pep249.CursorConnectionMixin, pep249.IterableCursorMixin, pep249.Tr
     # Rows requested per round trip when fetchone() (and so iteration) needs more data.
     fetch_size = 100
     # Most rows asked for in one sqlmore, so fetchall() never pulls the whole result set in one message.
-    max_fetch_size = 10_000
+    max_fetch_size = 1_000
 
     def __init__(self, connection: "Connection", job: SQLJob) -> None:
         super().__init__()

@@ -36,6 +36,9 @@ class AsyncCursor(
     no thread delegation.
     """
 
+    # Most rows asked for in one sqlmore, matching the sync Cursor.
+    max_fetch_size = 1_000
+
     def __init__(self, connection: "AsyncConnection", job: AsyncSQLJob) -> None:
         super().__init__()
         self._connection = weakref.proxy(connection)
@@ -125,7 +128,8 @@ class AsyncCursor(
             elif self._is_done or self._query is None:
                 break
             else:
-                result = await self._query.fetch_more(rows_to_fetch=size - len(rows))
+                rows_to_fetch = min(size - len(rows), self.max_fetch_size)
+                result = await self._query.fetch_more(rows_to_fetch=rows_to_fetch)
                 self._is_done = result.is_done
                 self._buffer.extend(result.data or [])
         return rows
@@ -135,7 +139,7 @@ class AsyncCursor(
         rows = [row_to_tuple(r, self._metadata) for r in self._buffer]
         self._buffer.clear()
         while not self._is_done and self._query is not None:
-            result = await self._query.fetch_more(rows_to_fetch=100)
+            result = await self._query.fetch_more(rows_to_fetch=self.max_fetch_size)
             self._is_done = result.is_done
             rows.extend(row_to_tuple(r, self._metadata) for r in (result.data or []))
         return rows

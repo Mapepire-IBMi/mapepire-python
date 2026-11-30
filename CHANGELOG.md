@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
-- fix: responses over 1 MiB (large `fetchall()`, wide rows) no longer close the websocket with `1009 (message too big)`: the 1 MiB frame limit is removed, the sync cursor fetches at most `Cursor.max_fetch_size` (10,000) rows per request, and the async client raises `OperationalError` instead of `DatabaseError`/`Exception` when used after the connection drops
+- fix: responses over 1 MiB (large `fetchall()`, wide rows) no longer close the websocket with `1009 (message too big)`: the websocket message limit is raised to 50 MiB, the sync and async cursors fetch at most `max_fetch_size` (1,000) rows per request, and the async client raises `OperationalError` instead of `DatabaseError`/`Exception` when used after the connection drops
 - fix: connection failures (rejected sign-on, unreachable host, TLS/handshake errors, timeouts) and dropped connections raise `OperationalError`, chaining the original error, instead of a bare `Exception` or raw socket/`websockets` errors; async requests in flight when the server closes the connection now fail instead of hanging or being cancelled
 - fix: SQL errors raise the PEP 249 class matching their SQLSTATE (e.g. `IntegrityError` for `23505`) instead of plain `DatabaseError`, and expose `sqlstate`/`sql_rc`; the async cursor and CL commands now do the same
 - fix: PEP 249 cursors (sync and async) request terse rows, so result sets with duplicate column names (e.g. `SELECT a.ID, b.ID ...`) return every column's value instead of repeating the last one; `Query.prepare_sql_execute()` now forwards `isTerseResults`
