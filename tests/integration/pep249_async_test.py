@@ -184,3 +184,11 @@ async def test_async_sql_job_direct():
         assert result.success is True
         assert result.data is not None
         assert len(result.data) > 0
+
+
+@pytest.mark.asyncio
+async def test_async_fetchmany_over_1mib():
+    async with connect(creds) as conn:
+        sql = "SELECT * FROM QSYS2.SYSCOLUMNS FETCH FIRST 20000 ROWS ONLY"
+        async with await conn.execute(sql) as cur:
+            assert len(await cur.fetchmany(20000)) == 20000

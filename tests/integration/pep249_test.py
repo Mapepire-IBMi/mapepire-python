@@ -299,3 +299,10 @@ def test_pep249_error_class_from_sqlstate(sql, error_type, sqlstate):
         with pytest.raises(error_type) as exc_info:
             conn.execute(sql)
         assert exc_info.value.sqlstate == sqlstate
+
+
+def test_pep249_fetchall_large_result_set():
+    with connect(creds) as conn:
+        cur = conn.execute("SELECT * FROM QSYS2.SYSCOLUMNS FETCH FIRST 20000 ROWS ONLY")
+        assert len(cur.fetchall()) == 20000
+        assert conn.execute("VALUES 1").fetchall() == [(1,)]

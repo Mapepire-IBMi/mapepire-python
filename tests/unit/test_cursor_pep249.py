@@ -466,6 +466,15 @@ class TestFetchBuffering:
         requests = _sqlmore_requests(socket)
         assert [r["rows"] for r in requests] == [cursor.fetch_size, 4]
 
+    def test_fetchall_requests_at_most_max_fetch_size_rows(self, mock_sql_job):
+        cursor, socket = _make_cursor(mock_sql_job)
+        cursor.max_fetch_size = 2
+        _queue_select(socket, rows=_ROWS[:2], is_done_on_fetch=False)
+        _queue_page(socket, _ROWS[2:], is_done=True)
+        cursor.execute("SELECT * FROM SAMPLE.EMPLOYEE")
+        assert cursor.fetchall() == _ROW_TUPLES
+        assert [r["rows"] for r in _sqlmore_requests(socket)] == [2, 2]
+
 
 # ---------------------------------------------------------------------------
 # nextset(): switching to an earlier query uses that query's metadata
