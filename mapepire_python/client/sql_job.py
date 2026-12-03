@@ -18,10 +18,13 @@ from ..data_types import (
     ConnectionResult,
     ConnectRequest,
     DaemonServer,
+    GetVersionRequest,
     JobStatus,
     QueryOptions,
     RcclRequest,
+    VersionCheckResult,
 )
+from ..parameters import DATE_FORMAT_QUERY, accepts_base64, date_template
 
 __all__ = ["SQLJob"]
 
@@ -229,6 +232,31 @@ class SQLJob(BaseJob):
         if self._socket is None:
             raise RuntimeError("SQL Job not connected")
         return CLCommandResult.from_dict(json.loads(self._socket.recv()))  # type: ignore
+
+    @handle_ws_errors
+    def get_version(self) -> VersionCheckResult:
+        """Get the Mapepire Server version."""
+        request = GetVersionRequest(id=self._get_unique_id("getversion"))
+        self.send(json.dumps(dataclasses.asdict(request)))
+        if self._socket is None:
+            raise RuntimeError("SQL Job not connected")
+        result = VersionCheckResult.from_dict(json.loads(self._socket.recv()))  # type: ignore
+        if not result.success:
+            raise OperationalError(result.error or "Failed to get server version")
+        return result
+
+    def _accepts_base64(self) -> bool:
+        """Whether binary parameters are sent as base64; asks the server once per connection."""
+        if self._server_accepts_base64 is None:
+            self._server_accepts_base64 = accepts_base64(self.get_version().version)
+        return self._server_accepts_base64
+
+    def _date_format(self) -> str:
+        """How to write date parameters; asks the server once per connection."""
+        if self._server_date_format is None:
+            result = self.query_and_run(DATE_FORMAT_QUERY, {"isTerseResults": True})
+            self._server_date_format = date_template(result["data"][0][0])
+        return self._server_date_format
 
     def close(self) -> None:
         logger.info("Closing job %s", self.id)

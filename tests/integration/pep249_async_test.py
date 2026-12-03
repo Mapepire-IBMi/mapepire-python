@@ -1,6 +1,8 @@
 import asyncio
+import datetime
 import os
 import time
+from decimal import Decimal
 
 import pytest
 
@@ -192,3 +194,23 @@ async def test_async_fetchmany_over_1mib():
         sql = "SELECT * FROM QSYS2.SYSCOLUMNS FETCH FIRST 20000 ROWS ONLY"
         async with await conn.execute(sql) as cur:
             assert len(await cur.fetchmany(20000)) == 20000
+
+
+BIND_CASES = pytest.mark.parametrize(
+    "expr, value, expected",
+    [
+        ("CAST(? AS DECIMAL(5,2))", Decimal("1.10"), "CAST(1.10 AS DECIMAL(5,2))"),
+        ("CAST(? AS DATE)", datetime.date(2024, 2, 29), "CAST('2024-02-29' AS DATE)"),
+        ("LENGTH(CAST(? AS VARBINARY(10)))", b"\x01\x02", "2"),
+        ("CAST(? AS SMALLINT)", True, "1"),
+    ],
+)
+
+
+@BIND_CASES
+async def test_pep249_async_bind_parameter_types(expr, value, expected):
+    async with connect(creds) as conn:
+        sql = f"SELECT {expr}, {expected} FROM SYSIBM.SYSDUMMY1"
+        async with await conn.execute(sql, [value]) as cur:
+            bound, literal = await cur.fetchone()
+            assert bound == literal
