@@ -74,7 +74,7 @@
 
 ## Setup
 
-`mapepire-python` requires Python 3.10 or later.
+`mapepire-python` requires Python 3.11 or later.
 
  > [!NOTE]
  >  New websocket Implementation: As of version 0.2.0, `mapepire-python` uses the `websockets` library for websocket connections. If you are upgrading from a previous version, make sure to update your dependecies. The `websocket-client` library is no longer supported.
@@ -713,7 +713,7 @@ This guide provides instructions for setting up a Python virtual environment usi
 
 ### Create a new virtual environment
 
-**Note**: This applies to supported versions of Python 3.10 and higher
+**Note**: This applies to supported versions of Python 3.11 and higher
 
 navigate to the project's directory and run the following command. This will create a new virtual environment in a local folder named `.venv`
 
