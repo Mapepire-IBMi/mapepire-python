@@ -19,6 +19,7 @@ from mapepire_python.data_types import (
     SqlMoreResponse,
     SqlRequest,
 )
+from mapepire_python.parameters import ISO_DATE, has_binary, has_date, to_bindable
 
 logger = logging.getLogger(__name__)
 
@@ -26,8 +27,8 @@ logger = logging.getLogger(__name__)
 class _SQLJobProtocol(Protocol):
     """Structural protocol describing the job interface PoolQuery requires.
 
-    Any job class that provides these three members — socket, send(), and
-    _get_unique_id() — works with PoolQuery without needing to subclass it.
+    Any job class that provides these members works with PoolQuery without
+    needing to subclass it.
     Both PoolJob and AsyncSQLJob satisfy this protocol.
     """
 
@@ -35,6 +36,8 @@ class _SQLJobProtocol(Protocol):
 
     def _get_unique_id(self, prefix: str = "id") -> str: ...
     async def send(self, content: str) -> Dict[Any, Any]: ...
+    async def _accepts_base64(self) -> bool: ...
+    async def _date_format(self) -> str: ...
 
 
 class PoolQuery:
@@ -62,6 +65,11 @@ class PoolQuery:
         await self.close()
 
     async def _execute_query(self, request: BaseRequest) -> Dict[Any, Any]:
+        if isinstance(request, PrepareSqlExecuteRequest):
+            params = request.parameters
+            use_base64 = has_binary(params) and await self.job._accepts_base64()
+            date_format = await self.job._date_format() if has_date(params) else ISO_DATE
+            request.parameters = to_bindable(params, use_base64, date_format)
         query_result = await self.job.send(json.dumps(dataclasses.asdict(request)))
         return query_result
 

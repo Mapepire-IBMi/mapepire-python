@@ -19,6 +19,7 @@ from ..data_types import (
     SqlMoreResponse,
     SqlRequest,
 )
+from ..parameters import ISO_DATE, has_binary, has_date, to_bindable
 from .sql_job import SQLJob
 
 T = TypeVar("T")
@@ -61,6 +62,11 @@ class Query(Generic[T]):
         return f"Query(job={str(self.job)}, sql={self.sql}, parameters={self.parameters}, correlation_id={self._correlation_id})"
 
     def _execute_query(self, request: BaseRequest) -> Dict[str, Any]:
+        if isinstance(request, PrepareSqlExecuteRequest):
+            params = request.parameters
+            use_base64 = has_binary(params) and self.job._accepts_base64()
+            date_format = self.job._date_format() if has_date(params) else ISO_DATE
+            request.parameters = to_bindable(params, use_base64, date_format)
         self.job.send(json.dumps(dataclasses.asdict(request)))
         if self.job._socket is None:
             raise RuntimeError("SQL Job not connected")

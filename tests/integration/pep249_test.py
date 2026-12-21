@@ -1,4 +1,6 @@
+import datetime
 import os
+from decimal import Decimal
 
 import pytest
 from pep249 import DataError, IntegrityError, ProgrammingError
@@ -306,3 +308,22 @@ def test_pep249_fetchall_large_result_set():
         cur = conn.execute("SELECT * FROM QSYS2.SYSCOLUMNS FETCH FIRST 20000 ROWS ONLY")
         assert len(cur.fetchall()) == 20000
         assert conn.execute("VALUES 1").fetchall() == [(1,)]
+
+
+BIND_CASES = pytest.mark.parametrize(
+    "expr, value, expected",
+    [
+        ("CAST(? AS DECIMAL(5,2))", Decimal("1.10"), "CAST(1.10 AS DECIMAL(5,2))"),
+        ("CAST(? AS DATE)", datetime.date(2024, 2, 29), "CAST('2024-02-29' AS DATE)"),
+        ("LENGTH(CAST(? AS VARBINARY(10)))", b"\x01\x02", "2"),
+        ("CAST(? AS SMALLINT)", True, "1"),
+    ],
+)
+
+
+@BIND_CASES
+def test_pep249_bind_parameter_types(expr, value, expected):
+    with connect(creds) as conn:
+        cur = conn.execute(f"SELECT {expr}, {expected} FROM SYSIBM.SYSDUMMY1", [value])
+        bound, literal = cur.fetchone()
+        assert bound == literal

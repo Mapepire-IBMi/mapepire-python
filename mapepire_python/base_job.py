@@ -16,6 +16,8 @@ class BaseJob:
         self.creds = creds
         self.options = options if options is not None else {}
         self.kwargs = kwargs
+        self._server_accepts_base64: Optional[bool] = None
+        self._server_date_format: Optional[str] = None
 
     def _parse_connection_input(
         self, db2_server: Optional[Union[DaemonServer, Dict[str, Any], Path]], **kwargs: Any
@@ -42,6 +44,9 @@ class BaseJob:
         if not isinstance(db2_server, DaemonServer):
             raise TypeError("db2_server must be of type DaemonServer")
         self.creds = db2_server
+        # May be a different server.
+        self._server_accepts_base64 = None
+        self._server_date_format = None
         return db2_server
 
     def __str__(self) -> str:
