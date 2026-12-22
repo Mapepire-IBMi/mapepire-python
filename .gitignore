@@ -6,6 +6,7 @@
 build/
 dist/
 pip-wheel-metadata/
+mapepire_python/*.jar
 
 
 # dev tools

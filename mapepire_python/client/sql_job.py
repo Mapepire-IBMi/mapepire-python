@@ -7,6 +7,7 @@ from typing import Any, Dict, Optional, Union
 from pep249 import Error, OperationalError
 from websockets.sync.client import ClientConnection
 
+from mapepire_python.client.ssh_single import SSHSingle
 from mapepire_python.client.websocket_client import WebsocketConnection
 from mapepire_python.websocket import handle_ws_errors
 
@@ -16,6 +17,7 @@ from ..data_types import (
     CLCommandResult,
     ClRequest,
     ConnectionResult,
+    ConnectionTechnique,
     ConnectRequest,
     DaemonServer,
     GetVersionRequest,
@@ -102,12 +104,14 @@ class SQLJob(BaseJob):
 
     @handle_ws_errors
     def connect(
-        self, db2_server: Optional[Union[DaemonServer, Dict[str, Any], Path]] = None, **kwargs
+        self,
+        db2_server: Optional[Union[DaemonServer, Dict[str, Any], Path, SSHSingle]] = None,
+        **kwargs,
     ) -> Dict[Any, Any]:
         """create connection to the mapepire server
 
         Args:
-            db2_server (Union[DaemonServer, Dict[str, Any]]): server credentials
+            db2_server (Union[DaemonServer, Dict[str, Any], SSHSingle]): server credentials
 
         Raises:
             OperationalError: Failed to connect to server
@@ -115,10 +119,15 @@ class SQLJob(BaseJob):
         Returns:
             Dict[Any, Any]: connection results from the server
         """
-        db2_server = self._parse_connection_input(db2_server, **kwargs)
-
-        logger.info("Connecting to %s:%s", db2_server.host, db2_server.port)
-        self._socket = self._get_channel(db2_server)
+        if isinstance(db2_server, SSHSingle):
+            # May be a different server.
+            self._server_accepts_base64 = self._server_date_format = None
+            self._socket, technique = db2_server.connect(), db2_server.technique
+        else:
+            db2_server = self._parse_connection_input(db2_server, **kwargs)
+            logger.info("Connecting to %s:%s", db2_server.host, db2_server.port)
+            self._socket = self._get_channel(db2_server)
+            technique = ConnectionTechnique.TCP.value
 
         props = ";".join(
             [
@@ -129,6 +138,7 @@ class SQLJob(BaseJob):
 
         connect_req = ConnectRequest(
             id=self._get_unique_id(),
+            technique=technique,
             props=props if len(props) > 0 else "",
         )
 

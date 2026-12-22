@@ -71,7 +71,7 @@ exclude = [
 include-package-data = true
 
 [tool.setuptools.package-data]
-mapepire_python = ["py.typed"]
+mapepire_python = ["py.typed", "*.jar"]
 
 [tool.setuptools.dynamic]
 version = {attr = "mapepire_python.version.VERSION"}

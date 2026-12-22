@@ -9,4 +9,5 @@ run-checks :
 .PHONY : build
 build :
 	rm -rf *.egg-info/
+	python scripts/download_server.py
 	python -m build
