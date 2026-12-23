@@ -1,17 +1,21 @@
-"""Unit tests for SSH single mode and the private install of the server JAR."""
+"""Unit tests for single mode (SSH and local) and the private install of the server JAR."""
 
+import hashlib
 import json
+import sys
 from unittest.mock import MagicMock
 
 import pytest
 from pep249 import OperationalError
 
-from mapepire_python import SQLJob, SSHSingle
-from mapepire_python.client import ssh_single
-from mapepire_python.client.ssh_single import (
+from mapepire_python import LocalSingle, SQLJob, SSHSingle
+from mapepire_python.client import single
+from mapepire_python.client.single import (
+    BUNDLED_JAR,
     DEFAULT_SERVER_PATH,
     SERVER_JAR,
     SERVER_SHA256,
+    LocalChannel,
     SSHChannel,
     install_server,
 )
@@ -71,18 +75,18 @@ def test_install_server_removes_unverified_jar():
     ],
 )
 def test_server_path(monkeypatch, server_path, private_install, exists, expected):
-    monkeypatch.setattr(ssh_single, "install_server", lambda client: "installed")
+    monkeypatch.setattr(single, "install_server", lambda client: "installed")
     ssh = SSHSingle(fake_client(test=(0 if exists else 1, "")), server_path, private_install)
     assert ssh._server_path() == expected
 
 
-def test_connect_starts_single_mode():
+def test_ssh_connect_starts_single_mode():
     client = fake_client()
     SSHSingle(client, "/my jar.jar", private_install=False).connect()
     assert client.exec_command.call_args[0][0].endswith(" -jar '/my jar.jar' --single")
 
 
-def test_recv_raises_with_stderr_when_server_exits():
+def test_ssh_recv_raises_with_stderr_when_server_exits():
     stdout = MagicMock(**{"readline.return_value": ""})
     stdout.channel.recv_stderr_ready.side_effect = [True, False]
     stdout.channel.recv_stderr.return_value = b"java: not found"
@@ -91,9 +95,45 @@ def test_recv_raises_with_stderr_when_server_exits():
         SSHChannel(client, "java").recv()
 
 
-@pytest.mark.parametrize("kwargs, technique", [({}, "cli"), ({"technique": "tcp"}, "tcp")])
-def test_sql_job_sends_technique(monkeypatch, kwargs, technique):
+def test_bundled_jar_matches_pinned_sha256():
+    assert hashlib.sha256(BUNDLED_JAR.read_bytes()).hexdigest() == SERVER_SHA256
+
+
+def test_local_single_runs_bundled_jar(monkeypatch):
+    monkeypatch.setattr(single, "LocalChannel", lambda command: command)
+    assert LocalSingle().connect()[-3:] == ["-jar", str(BUNDLED_JAR), "--single"]
+
+
+def test_local_channel_round_trip_with_ibm_i_env():
+    echo = "import os, sys\nfor line in sys.stdin: print(os.environ['QIBM_JAVA_STDIO_CONVERT'] + line, end='', flush=True)"
+    channel = LocalChannel([sys.executable, "-c", echo])
+    channel.send("{}")
+    assert channel.recv() == "N{}\n"
+    channel.close()
+
+
+def test_local_channel_close_stops_server():
+    channel = LocalChannel([sys.executable, "-c", "input()"])
+    channel.close()
+    assert channel._process.returncode == 0
+
+
+def test_local_recv_raises_with_stderr_when_server_exits():
+    channel = LocalChannel([sys.executable, "-c", "import sys; sys.exit('java: not found')"])
+    with pytest.raises(OperationalError, match="java: not found"):
+        channel.recv()
+
+
+@pytest.mark.parametrize(
+    "server, technique",
+    [
+        (SSHSingle(MagicMock()), "cli"),
+        (SSHSingle(MagicMock(), technique="tcp"), "tcp"),
+        (LocalSingle(technique="tcp"), "tcp"),
+    ],
+)
+def test_sql_job_sends_technique(monkeypatch, server, technique):
     socket = MockSocket([json.dumps({"id": "1", "success": True, "job": "1/QUSER/QZDASOINIT"})])
-    monkeypatch.setattr(SSHSingle, "connect", lambda self: socket)
-    SQLJob().connect(SSHSingle(MagicMock(), **kwargs))
+    monkeypatch.setattr(type(server), "connect", lambda self: socket)
+    SQLJob().connect(server)
     assert json.loads(socket.sent[0])["technique"] == technique

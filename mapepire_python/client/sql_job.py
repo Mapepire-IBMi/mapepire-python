@@ -7,7 +7,7 @@ from typing import Any, Dict, Optional, Union
 from pep249 import Error, OperationalError
 from websockets.sync.client import ClientConnection
 
-from mapepire_python.client.ssh_single import SSHSingle
+from mapepire_python.client.single import LocalSingle, SSHSingle
 from mapepire_python.client.websocket_client import WebsocketConnection
 from mapepire_python.websocket import handle_ws_errors
 
@@ -105,13 +105,15 @@ class SQLJob(BaseJob):
     @handle_ws_errors
     def connect(
         self,
-        db2_server: Optional[Union[DaemonServer, Dict[str, Any], Path, SSHSingle]] = None,
+        db2_server: Optional[
+            Union[DaemonServer, Dict[str, Any], Path, SSHSingle, LocalSingle]
+        ] = None,
         **kwargs,
     ) -> Dict[Any, Any]:
         """create connection to the mapepire server
 
         Args:
-            db2_server (Union[DaemonServer, Dict[str, Any], SSHSingle]): server credentials
+            db2_server (Union[DaemonServer, Dict[str, Any], SSHSingle, LocalSingle]): server credentials
 
         Raises:
             OperationalError: Failed to connect to server
@@ -119,7 +121,7 @@ class SQLJob(BaseJob):
         Returns:
             Dict[Any, Any]: connection results from the server
         """
-        if isinstance(db2_server, SSHSingle):
+        if isinstance(db2_server, (SSHSingle, LocalSingle)):
             # May be a different server.
             self._server_accepts_base64 = self._server_date_format = None
             self._socket, technique = db2_server.connect(), db2_server.technique

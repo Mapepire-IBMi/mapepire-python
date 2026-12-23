@@ -57,7 +57,6 @@ jobs:
             task:
               name: Build
               run: |
-                python scripts/download_server.py
                 python -m build
 
           - python: "3.11"

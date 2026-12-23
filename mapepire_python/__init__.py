@@ -4,8 +4,8 @@ from typing import Any, Dict, Optional, Union
 from .asyncio import connect as async_connect
 from .asyncio.connection import AsyncConnection
 from .client.query import QueryState
+from .client.single import LocalSingle, SSHSingle
 from .client.sql_job import SQLJob
-from .client.ssh_single import SSHSingle
 from .core import (
     Connection,
     Cursor,
@@ -46,6 +46,7 @@ __all__ = [
     "DaemonServer",
     "SQLJob",
     "SSHSingle",
+    "LocalSingle",
     "PoolJob",
     "Pool",
     "PoolOptions",
@@ -64,7 +65,7 @@ paramstyle = "qmark"
 
 
 def connect(
-    connection_details: Optional[Union[DaemonServer, dict, Path, SSHSingle]] = None,
+    connection_details: Optional[Union[DaemonServer, dict, Path, SSHSingle, LocalSingle]] = None,
     opts: Optional[Dict[str, Any]] = None,
     **kwargs,
 ) -> Connection:

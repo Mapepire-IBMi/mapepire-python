@@ -30,7 +30,7 @@
   - [2. Passing the connection details as a dictionary](#2-passing-the-connection-details-as-a-dictionary)
   - [3. Using a config file (`.ini`) to store the connection details](#3-using-a-config-file-ini-to-store-the-connection-details)
   - [4. Using environment variables](#4-using-environment-variables)
-  - [5. SSH single mode (no daemon)](#5-ssh-single-mode-no-daemon)
+  - [5. Single mode (no daemon)](#5-single-mode-no-daemon)
   - [TLS Configuration](#tls-configuration)
 - [Usage](#usage)
   - [1. Using the `SQLJob` object to run queries synchronously](#1-using-the-sqljob-object-to-run-queries-synchronously)
@@ -324,9 +324,20 @@ creds = DaemonServer.from_env()
 job = SQLJob(creds)
 ```
 
-## 5. SSH single mode (no daemon)
+## 5. Single mode (no daemon)
 
-Instead of connecting to a running Mapepire daemon, `SSHSingle` starts Mapepire Server in single mode over SSH, as your SSH user, and talks to it over stdin/stdout. Bring a connected [paramiko](https://www.paramiko.org/) client (`pip install paramiko`):
+Instead of connecting to a running Mapepire daemon, you can start a private Mapepire Server in single mode just for your connection and talk to it over stdin/stdout. It ends when the connection closes. The server JAR is bundled with mapepire-python, so nothing needs to be installed on the IBM i.
+
+When Python runs on the IBM i itself, `LocalSingle` starts the server as a child process, as the current user, with no SSH or password:
+
+```python
+from mapepire_python import LocalSingle, connect
+
+with connect(LocalSingle()) as conn:
+    print(conn.execute("values current user").fetchone())
+```
+
+From another machine, `SSHSingle` starts it over SSH, as your SSH user. Bring a connected [paramiko](https://www.paramiko.org/) client (`pip install paramiko`):
 
 ```python
 import paramiko
@@ -346,9 +357,9 @@ with connect(SSHSingle(client)) as conn:
 client.close()
 ```
 
-No server install is needed: the server JAR bundled with mapepire-python is uploaded to `~/.mapepire` on first use and checked against its SHA-256. A server already in `~/.mapepire` or `~/.vscode` (Code for i) is reused if it is at least as new. To use an installed server instead, pass `server_path`. `private_install=True` falls back to the bundled server if `server_path` doesn't exist, and `private_install=False` never uploads (default path `/opt/mapepire/lib/mapepire/mapepire-server.jar`).
+`SSHSingle` uploads the bundled server JAR to `~/.mapepire` on first use and checks it against its SHA-256. A server already in `~/.mapepire` or `~/.vscode` (Code for i) is reused if it is at least as new. To use an installed server instead, pass `server_path`. `private_install=True` falls back to the bundled server if `server_path` doesn't exist, and `private_install=False` never uploads (default path `/opt/mapepire/lib/mapepire/mapepire-server.jar`).
 
-By default the server uses the native `jdbc:db2:*LOCAL` driver (`technique="cli"`), which fails with `CCSID value is not valid` when your job's CCSID is 65535 and can return invalid data for CCSID 65535 columns. In that case use jt400 instead: `SSHSingle(client, technique="tcp")`.
+By default the server uses the native `jdbc:db2:*LOCAL` driver (`technique="cli"`), which fails with `CCSID value is not valid` when your job's CCSID is 65535 and can return invalid data for CCSID 65535 columns. In that case use jt400 instead: `LocalSingle(technique="tcp")` or `SSHSingle(client, technique="tcp")`.
 
 ## TLS Configuration
 

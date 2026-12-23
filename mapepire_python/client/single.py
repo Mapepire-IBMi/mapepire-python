@@ -1,15 +1,19 @@
+import json
 import logging
+import os
 import re
 import shlex
+import subprocess
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Optional, Tuple
+from typing import Any, List, Optional, Tuple
 
 from pep249 import OperationalError
 
 from ..data_types import ConnectionTechnique
 
-__all__ = ["SSHSingle", "install_server"]
+__all__ = ["LocalSingle", "SSHSingle", "install_server"]
 
 logger = logging.getLogger(__name__)
 
@@ -18,19 +22,23 @@ SERVER_VERSION = "2.6.0"
 SERVER_SHA256 = "7d6b74c12c97e04d9881aa328ad0b44b3d11f0dff8b05d6a8e7040073f1563ca"
 SERVER_JAR = f"mapepire-server-{SERVER_VERSION}.jar"
 _SERVER_VERSION_TUPLE = tuple(map(int, SERVER_VERSION.split(".")))
-# Put in the wheel at build time by scripts/download_server.py.
+# Committed so installs from a git branch include it; refresh with scripts/download_server.py.
 BUNDLED_JAR = Path(__file__).parent.parent / SERVER_JAR
 
 JAVA_PATH = "/QOpenSys/QIBM/ProdData/JavaVM/jdk80/64bit/bin/java"
 DEFAULT_SERVER_PATH = "/opt/mapepire/lib/mapepire/mapepire-server.jar"
 # Stop PASE and the JVM from converting the JSON stream on stdin/stdout.
-IBM_I_ENV = [
-    "QIBM_JAVA_STDIO_CONVERT=N",
-    "QIBM_PASE_DESCRIPTOR_STDIO=B",
-    "QIBM_USE_DESCRIPTOR_STDIO=Y",
-    "QIBM_MULTI_THREADED=Y",
-]
+IBM_I_ENV = {
+    "QIBM_JAVA_STDIO_CONVERT": "N",
+    "QIBM_PASE_DESCRIPTOR_STDIO": "B",
+    "QIBM_USE_DESCRIPTOR_STDIO": "Y",
+    "QIBM_MULTI_THREADED": "Y",
+}
 JVM_ARGS = ["-Djdbc.db2.restricted.local.connection.only=true", "-Dos400.stdio.convert=N"]
+
+
+def _server_command(jar: str) -> List[str]:
+    return [JAVA_PATH, *JVM_ARGS, "-jar", jar, "--single"]
 
 
 def _run(client: Any, command: str) -> Tuple[int, str, str]:
@@ -134,9 +142,59 @@ class SSHSingle:
         return self.server_path
 
     def connect(self) -> SSHChannel:
-        jar = self._server_path()
-        command = shlex.join(
-            ["exec", "env", *IBM_I_ENV, JAVA_PATH, *JVM_ARGS, "-jar", jar, "--single"]
-        )
+        env = [f"{key}={value}" for key, value in IBM_I_ENV.items()]
+        command = shlex.join(["exec", "env", *env, *_server_command(self._server_path())])
         logger.info("Starting Mapepire server: %s", command)
         return SSHChannel(self.client, command)
+
+
+class LocalChannel:
+    """Line-delimited JSON over the stdin/stdout of a ``--single`` server started on this IBM i."""
+
+    def __init__(self, command: List[str]) -> None:
+        # A file, not a pipe, so a chatty stderr can't fill up and block the server.
+        self._stderr = tempfile.TemporaryFile()
+        self._process = subprocess.Popen(
+            command,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=self._stderr,
+            env={**os.environ, **IBM_I_ENV},
+            encoding="utf-8",
+        )
+
+    def send(self, content: str) -> None:
+        self._process.stdin.write(content + "\n")
+        self._process.stdin.flush()
+
+    def recv(self) -> str:
+        line = self._process.stdout.readline()
+        if not line:
+            self._stderr.seek(0)
+            stderr = self._stderr.read()[-4096:].decode(errors="replace").strip()
+            raise OperationalError(f"Mapepire server exited: {stderr or 'no output'}")
+        return line
+
+    def close(self) -> None:
+        # Like mapepire-js: ask the server to exit, and kill it if it hasn't within 2 seconds.
+        try:
+            self._process.communicate(json.dumps({"id": "exit", "type": "exit"}) + "\n", timeout=2)
+        except (ValueError, subprocess.TimeoutExpired):
+            self._process.kill()
+            self._process.wait()
+        self._stderr.close()
+
+
+@dataclass
+class LocalSingle:
+    """Run Mapepire Server in single mode as a child process on this IBM i, as the current user.
+
+    No SSH, password or daemon needed. ``technique`` is as for ``SSHSingle``.
+    """
+
+    server_path: str = str(BUNDLED_JAR)
+    technique: str = ConnectionTechnique.CLI.value
+
+    def connect(self) -> LocalChannel:
+        logger.info("Starting Mapepire server: %s", self.server_path)
+        return LocalChannel(_server_command(self.server_path))

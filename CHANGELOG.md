@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
-- feat: SSH single mode for `SQLJob` and `connect()` via `SSHSingle(paramiko_client)`, which needs no Mapepire daemon: the bundled Mapepire Server 2.6.0 JAR is uploaded to `~/.mapepire` if no server at least that new is found there or in `~/.vscode`, and its SHA-256 is verified, matching mapepire-js; pass `technique="tcp"` on systems where the job CCSID is 65535
+- feat: single mode for `SQLJob` and `connect()`, which needs no Mapepire daemon or server install: `LocalSingle()` runs the bundled Mapepire Server 2.6.0 JAR as a child process when Python runs on the IBM i, and `SSHSingle(paramiko_client)` starts it over SSH, uploading it to `~/.mapepire` if no server at least that new is found there or in `~/.vscode`, and its SHA-256 is verified, matching mapepire-js; pass `technique="tcp"` on systems where the job CCSID is 65535
 
 ## [v2.1.0](https://github.com/Mapepire-IBMi/mapepire-python/releases/tag/v2.1.0) - 2026-12-21
 - fix: `Decimal`, `date`, `time`, `datetime`, `bool` and `bytes`/`bytearray`/`memoryview` parameters can be bound (binary as base64 on Mapepire Server 2.4.0+, hex on older servers; dates in the connection's date format), and unsupported types raise `ProgrammingError` instead of `TypeError`; add `get_version()` to `SQLJob`, `PoolJob` and `AsyncSQLJob`
