@@ -153,7 +153,8 @@ class AsyncCursor(
     async def callproc(
         self, procname: ProcName, parameters: Optional[ProcArgs] = None
     ) -> Optional[ProcArgs]:
-        await self.execute(procname, parameters)
+        markers = ", ".join("?" * len(parameters or ()))
+        await self.execute(f"CALL {procname}({markers})", parameters)
         return parameters
 
     async def nextset(self) -> Optional[bool]:

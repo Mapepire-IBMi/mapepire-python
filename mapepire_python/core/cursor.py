@@ -186,7 +186,8 @@ class Cursor(pep249.CursorConnectionMixin, pep249.IterableCursorMixin, pep249.Tr
     def callproc(
         self, procname: ProcName, parameters: Optional[ProcArgs] = None
     ) -> Optional[ProcArgs]:
-        self.execute(procname, parameters=parameters)
+        markers = ", ".join("?" * len(parameters or ()))
+        self.execute(f"CALL {procname}({markers})", parameters=parameters)
         return parameters
 
     @property

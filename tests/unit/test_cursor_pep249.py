@@ -319,6 +319,19 @@ class TestFetchone:
         cursor.execute("SELECT 1 AS A, 2 AS A FROM SYSIBM.SYSDUMMY1", **kwargs)
         assert json.loads(socket.sent[0])["terse"] is True
 
+    @pytest.mark.parametrize(
+        "params, sql",
+        [
+            (["CHKOBJ OBJ(QSYS/QSYS) OBJTYPE(*LIB)"], "CALL qsys2.qcmdexc(?)"),
+            (None, "CALL qsys2.qcmdexc()"),
+        ],
+    )
+    def test_callproc_sends_call_statement(self, mock_sql_job, params, sql):
+        cursor, socket = _make_cursor(mock_sql_job)
+        _queue_execute(socket, is_done=True)
+        cursor.callproc("qsys2.qcmdexc", params)
+        assert json.loads(socket.sent[0])["sql"] == sql
+
 
 # ---------------------------------------------------------------------------
 # fetchall()
