@@ -6,6 +6,8 @@ from pep249 import aiopep249
 from pep249.aiopep249 import ProcArgs, ProcName, QueryParameters, SQLQuery
 
 from ..client.async_sql_job import AsyncSQLJob
+from ..core.connection import AUTO_COMMIT, autocommit_sql, is_autocommit
+from ..core.exceptions import OperationalError, convert_runtime_errors
 from ..data_types import DaemonServer, JobStatus
 from .cursor import AsyncCursor
 
@@ -16,6 +18,9 @@ class AsyncConnection(aiopep249.AsyncCursorExecuteMixin, aiopep249.AsyncConnecti
     """
     A DB API 2.0 compliant async connection for Mapepire, as outlined in
     PEP 249.
+
+    Transactions are on by default: call `commit()` to keep changes, or
+    `set_autocommit(True)`.
 
     Backed by AsyncSQLJob — native async WebSocket I/O, no thread delegation.
 
@@ -42,16 +47,43 @@ class AsyncConnection(aiopep249.AsyncCursorExecuteMixin, aiopep249.AsyncConnecti
     ```
     """
 
-    def __init__(self, database: Union[DaemonServer, dict, Path], opts: Optional[Dict[str, Any]] = None, **kwargs) -> None:
+    def __init__(
+        self,
+        database: Union[DaemonServer, dict, Path],
+        opts: Optional[Dict[str, Any]] = None,
+        **kwargs,
+    ) -> None:
         super().__init__()
-        self._job = AsyncSQLJob(options=opts)
+        self._options = {AUTO_COMMIT: "false", **(opts or {})}
+        self._autocommit = is_autocommit(self._options)
+        self._job = AsyncSQLJob(options=self._options)
+        self._opened = False
         self._database = database
         self._kwargs = kwargs
 
     async def _ensure_connected(self) -> None:
         if self._job.status == JobStatus.NotStarted:
+            if self._opened:
+                # Reconnecting would silently lose uncommitted work.
+                raise OperationalError("Connection to Mapepire server closed")
             logger.debug("Opening async connection")
             await self._job.connect(self._database, **self._kwargs)
+            self._opened = True
+
+    @property
+    def autocommit(self) -> bool:
+        """Whether each statement takes effect at once. Change it with `set_autocommit()`."""
+        return self._autocommit
+
+    @convert_runtime_errors
+    async def set_autocommit(self, value: bool) -> None:
+        """Turn autocommit on or off, committing pending work first."""
+        if value == self._autocommit:
+            return
+        statement = autocommit_sql(value, self._options)
+        await self.commit()
+        await self._job.query_and_run(statement)
+        self._autocommit = value
 
     async def cursor(self) -> AsyncCursor:
         await self._ensure_connected()

@@ -26,7 +26,7 @@ logger = logging.getLogger(__name__)
 class AsyncCursor(
     aiopep249.CursorConnectionMixin,
     aiopep249.IterableAsyncCursorMixin,
-    aiopep249.TransactionalAsyncCursor,
+    aiopep249.AsyncCursor,
 ):
     """
     An async DB API 2.0 compliant cursor for Mapepire, as outlined in

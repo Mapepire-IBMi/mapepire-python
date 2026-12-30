@@ -48,7 +48,7 @@ class _ResultState:
     rows: Deque[Any] = field(default_factory=deque)
 
 
-class Cursor(pep249.CursorConnectionMixin, pep249.IterableCursorMixin, pep249.TransactionalCursor):
+class Cursor(pep249.CursorConnectionMixin, pep249.IterableCursorMixin, pep249.Cursor):
     max_rows = 2147483647
     # Rows requested per round trip when fetchone() (and so iteration) needs more data.
     fetch_size = 100
