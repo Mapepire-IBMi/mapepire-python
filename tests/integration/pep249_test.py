@@ -3,7 +3,7 @@ import os
 from decimal import Decimal
 
 import pytest
-from pep249 import DataError, IntegrityError, ProgrammingError
+from pep249 import DatabaseError, DataError, IntegrityError, ProgrammingError
 
 from mapepire_python import QueryOptions, connect
 
@@ -295,12 +295,37 @@ def test_pep249_has_next_set_None():
 )
 def test_pep249_error_class_from_sqlstate(sql, error_type, sqlstate):
     with connect(creds) as conn:
+        conn.autocommit = True  # QTEMP tables are not journaled
         conn.execute("CREATE TABLE QTEMP.T (ID INT)")
         conn.execute("CREATE UNIQUE INDEX QTEMP.TI ON QTEMP.T (ID)")
         conn.execute("INSERT INTO QTEMP.T VALUES (1)")
         with pytest.raises(error_type) as exc_info:
             conn.execute(sql)
         assert exc_info.value.sqlstate == sqlstate
+
+
+def test_pep249_rollback_discards_insert():
+    with connect(creds) as conn:
+        conn.execute("CREATE OR REPLACE TABLE SAMPLE.ROLLBACKPY (ID INT)")
+        conn.commit()
+        with conn.execute("INSERT INTO SAMPLE.ROLLBACKPY VALUES (1)"):
+            pass
+        conn.rollback()
+        rows = conn.execute("SELECT COUNT(*) FROM SAMPLE.ROLLBACKPY").fetchall()
+        conn.execute("DROP TABLE SAMPLE.ROLLBACKPY")
+        assert rows == [(0,)]
+
+
+def test_pep249_autocommit_toggle():
+    with connect(creds) as conn:
+        conn.autocommit = True
+        conn.execute("CREATE TABLE QTEMP.T (ID INT)")
+        conn.execute("INSERT INTO QTEMP.T VALUES (1)")
+        conn.autocommit = False
+        # SQL7008: a table that isn't journaled can't change inside a transaction.
+        with pytest.raises(DatabaseError) as exc_info:
+            conn.execute("INSERT INTO QTEMP.T VALUES (2)")
+        assert exc_info.value.sqlstate == "55019"
 
 
 def test_pep249_fetchall_large_result_set():

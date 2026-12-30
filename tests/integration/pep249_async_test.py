@@ -180,6 +180,20 @@ async def test_async_executemany():
 
 
 @pytest.mark.asyncio
+async def test_async_rollback_discards_insert():
+    async with connect(creds) as conn:
+        await conn.execute("CREATE OR REPLACE TABLE SAMPLE.ROLLBACKPY (ID INT)")
+        await conn.commit()
+        async with await conn.execute("INSERT INTO SAMPLE.ROLLBACKPY VALUES (1)"):
+            pass
+        await conn.rollback()
+        cur = await conn.execute("SELECT COUNT(*) FROM SAMPLE.ROLLBACKPY")
+        rows = await cur.fetchall()
+        await conn.execute("DROP TABLE SAMPLE.ROLLBACKPY")
+        assert rows == [(0,)]
+
+
+@pytest.mark.asyncio
 async def test_async_sql_job_direct():
     async with AsyncSQLJob(creds) as job:
         result = await job.query_and_run("select * from sample.employee")

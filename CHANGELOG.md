@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
+- fix: **breaking:** PEP 249 connections (sync and async) open with autocommit off, so `rollback()` works and changes need `commit()` (leaving a `with connect(...)` block still commits); add `Connection.autocommit` and `AsyncConnection.set_autocommit()`; leaving a cursor's `with` block no longer commits. Changing a table that isn't journaled now fails with `SQL7008` unless autocommit is on; pass `opts={"auto commit": "true"}` to keep the old behavior
+- fix: **breaking:** an `AsyncConnection` whose connection dropped raises `OperationalError` instead of silently reconnecting, which would lose uncommitted work; open a new connection instead
 
 ## [v2.1.0](https://github.com/Mapepire-IBMi/mapepire-python/releases/tag/v2.1.0) - 2026-12-21
 - fix: `Decimal`, `date`, `time`, `datetime`, `bool` and `bytes`/`bytearray`/`memoryview` parameters can be bound (binary as base64 on Mapepire Server 2.4.0+, hex on older servers; dates in the connection's date format), and unsupported types raise `ProgrammingError` instead of `TypeError`; add `get_version()` to `SQLJob`, `PoolJob` and `AsyncSQLJob`

@@ -38,6 +38,7 @@
   - [3. Using the `Pool` object to run queries "concurrently"](#3-using-the-pool-object-to-run-queries-concurrently)
   - [4. Using PEP 249 Implementation](#4-using-pep-249-implementation)
     - [`fetchmany()` and `fetchall()` methods](#fetchmany-and-fetchall-methods)
+    - [Transactions and autocommit](#transactions-and-autocommit)
   - [PEP 249 Asynchronous Implementation](#pep-249-asynchronous-implementation)
 - [Development Setup](#development-setup)
   - [Setup python virtual environment with pip and venv](#setup-python-virtual-environment-with-pip-and-venv)
@@ -642,6 +643,37 @@ with connect("./mapepire.ini") as conn:
         results = cursor.fetchall()
         print(results)
 ```
+
+### Transactions and autocommit
+
+Connections opened with `connect()` or `async_connect()` run in a transaction, as PEP 249 requires. Call `commit()` to keep your changes or `rollback()` to discard them. Leaving a `with connect(...)` block commits, or rolls back if there was an error. Closing a connection without `commit()` discards its changes.
+
+```python
+conn = connect("./mapepire.ini")
+conn.execute("insert into mylib.t values (1)")
+conn.rollback()  # the insert is undone
+
+conn.autocommit = True  # commits pending work; from here each statement takes effect at once
+conn.execute("insert into mylib.t values (2)")
+conn.close()
+```
+
+On an async connection, use `await conn.set_autocommit(True)`.
+
+If the connection to the server drops, uncommitted changes are lost and the next call raises `OperationalError`. Open a new connection and redo the work.
+
+> [!IMPORTANT]
+> Db2 for i can only change **journaled** tables inside a transaction. Changing any other table (including tables in `QTEMP`) fails with `SQL7008` (SQLSTATE `55019`). Either journal the table with `STRJRNPF`, or turn autocommit on.
+
+To open a connection in autocommit mode, as in version 2.1.0 and earlier, pass the JDBC option:
+
+```python
+conn = connect("./mapepire.ini", opts={"auto commit": "true"})
+```
+
+A connection opened this way stays in autocommit mode: setting `autocommit` to `False` raises `NotSupportedError`. To choose the isolation level, pass `"transaction isolation"` in `opts` (`"read uncommitted"` by default).
+
+`SQLJob`, `PoolJob` and `Pool` are not PEP 249 connections and still autocommit by default.
 
 ## PEP 249 Asynchronous Implementation
 
