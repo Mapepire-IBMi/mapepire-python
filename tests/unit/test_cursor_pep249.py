@@ -8,6 +8,7 @@ Covers:
 """
 
 import json
+from decimal import Decimal
 
 import pytest
 
@@ -217,7 +218,7 @@ class TestDescription:
         desc = cursor.description
         assert desc[0][1] == str  # CHAR
         assert desc[1][1] == str  # VARCHAR
-        assert desc[2][1] == float  # DECIMAL
+        assert desc[2][1] == Decimal  # DECIMAL
 
     def test_display_size_mapping(self, mock_sql_job):
         cursor, socket = _make_cursor(mock_sql_job)
@@ -315,7 +316,7 @@ class TestFetchone:
     def test_execute_requests_terse_rows(self, mock_sql_job, kwargs):
         """Keyed rows would collapse duplicate column names like `1 AS A, 2 AS A`."""
         cursor, socket = _make_cursor(mock_sql_job)
-        _queue_execute(socket, rows=[[1, 2]], is_done=True)
+        _queue_execute(socket, is_done=True)
         cursor.execute("SELECT 1 AS A, 2 AS A FROM SYSIBM.SYSDUMMY1", **kwargs)
         assert json.loads(socket.sent[0])["terse"] is True
 

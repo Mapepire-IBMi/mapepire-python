@@ -128,7 +128,7 @@ async def test_async_description():
             for col in desc:
                 assert len(col) == 7  # PEP 249 7-tuple
                 assert isinstance(col[0], str)  # name
-                assert col[1] in (str, int, float, bool)  # type_code
+                assert col[1] in (str, int, float, bool, Decimal)  # type_code
 
 
 @pytest.mark.asyncio
@@ -214,3 +214,10 @@ async def test_pep249_async_bind_parameter_types(expr, value, expected):
         async with await conn.execute(sql, [value]) as cur:
             bound, literal = await cur.fetchone()
             assert bound == literal
+
+
+async def test_pep249_async_exact_decimal():
+    async with connect(creds) as conn:
+        sql = "SELECT CAST(12345678901234567.89 AS DECIMAL(19,2)) FROM SYSIBM.SYSDUMMY1"
+        async with await conn.execute(sql) as cur:
+            assert await cur.fetchall() == [(Decimal("12345678901234567.89"),)]

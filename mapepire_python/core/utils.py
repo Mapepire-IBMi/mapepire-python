@@ -4,19 +4,34 @@ import dataclasses
 from functools import wraps
 from typing import Any, Callable, Dict, List, Optional, cast
 
+from ..results import NUMERIC_TYPES
 from .exceptions import CONNECTION_CLOSED, ProgrammingError, ReturnType
 
 __all__ = ["raise_if_closed", "DB_TYPE_MAP", "row_to_tuple"]
 
 DB_TYPE_MAP = {
-    "VARCHAR": str, "CHAR": str, "CLOB": str, "NVARCHAR": str, "NCHAR": str,
-    "NCLOB": str, "GRAPHIC": str, "VARGRAPHIC": str, "DBCLOB": str, "XML": str,
-    "INTEGER": int, "INT": int, "SMALLINT": int, "BIGINT": int,
-    "DECIMAL": float, "NUMERIC": float, "FLOAT": float, "DOUBLE": float, "REAL": float,
-    "DECFLOAT": float,
+    "VARCHAR": str,
+    "CHAR": str,
+    "CLOB": str,
+    "NVARCHAR": str,
+    "NCHAR": str,
+    "NCLOB": str,
+    "GRAPHIC": str,
+    "VARGRAPHIC": str,
+    "DBCLOB": str,
+    "XML": str,
+    "INTEGER": int,
+    "INT": int,
+    "SMALLINT": int,
+    "BIGINT": int,
+    **NUMERIC_TYPES,
     "BOOLEAN": bool,
-    "DATE": str, "TIME": str, "TIMESTAMP": str,
-    "BINARY": bytes, "VARBINARY": bytes, "BLOB": bytes,
+    "DATE": str,
+    "TIME": str,
+    "TIMESTAMP": str,
+    "BINARY": bytes,
+    "VARBINARY": bytes,
+    "BLOB": bytes,
 }
 
 
@@ -70,8 +85,17 @@ def ignore_transaction_error(
 
 
 class ColumnMetaData:
-    def __init__(self, name: str, type: str, display_size: int, label: str,
-                 precision=None, scale=None, nullable=None, **kwargs):
+    def __init__(
+        self,
+        name: str,
+        type: str,
+        display_size: int,
+        label: str,
+        precision=None,
+        scale=None,
+        nullable=None,
+        **kwargs,
+    ):
         self.name = name
         self.type = type
         self.display_size = display_size

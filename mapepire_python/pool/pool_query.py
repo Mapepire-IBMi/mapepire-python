@@ -1,7 +1,7 @@
 import dataclasses
 import json
 import logging
-from typing import Any, Dict, Mapping, Optional, Protocol, Sequence, Union
+from typing import Any, Dict, List, Mapping, Optional, Protocol, Sequence, Union
 
 from pep249 import OperationalError
 
@@ -20,6 +20,7 @@ from mapepire_python.data_types import (
     SqlRequest,
 )
 from mapepire_python.parameters import ISO_DATE, has_binary, has_date, to_bindable
+from mapepire_python.results import convert_numbers
 
 logger = logging.getLogger(__name__)
 
@@ -57,6 +58,7 @@ class PoolQuery:
         self._rows_to_fetch: int = 100
         self.state: QueryState = QueryState.NOT_YET_RUN
         self._correlation_id: Optional[str] = None
+        self._columns: List[Dict[str, Any]] = []
 
     async def __aenter__(self):
         return self
@@ -71,6 +73,9 @@ class PoolQuery:
             date_format = await self.job._date_format() if has_date(params) else ISO_DATE
             request.parameters = to_bindable(params, use_base64, date_format)
         query_result = await self.job.send(json.dumps(dataclasses.asdict(request)))
+        # Only the first response of a query carries metadata; later pages reuse it.
+        self._columns = (query_result.get("metadata") or {}).get("columns") or self._columns
+        convert_numbers(query_result, self._columns)
         return query_result
 
     async def run(self, rows_to_fetch: Optional[int] = None) -> QueryResult:

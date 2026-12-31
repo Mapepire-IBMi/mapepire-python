@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Unreleased
+- fix: `DECIMAL`, `NUMERIC` and `DECFLOAT` values (rows and output parameters) are returned as exact `decimal.Decimal` instead of `float`, which corrupted values over ~15 digits, and `cursor.description` reports `Decimal` for them; `json.dumps()` of such rows now needs `default=str`
 
 ## [v2.1.0](https://github.com/Mapepire-IBMi/mapepire-python/releases/tag/v2.1.0) - 2026-12-21
 - fix: `Decimal`, `date`, `time`, `datetime`, `bool` and `bytes`/`bytearray`/`memoryview` parameters can be bound (binary as base64 on Mapepire Server 2.4.0+, hex on older servers; dates in the connection's date format), and unsupported types raise `ProgrammingError` instead of `TypeError`; add `get_version()` to `SQLJob`, `PoolJob` and `AsyncSQLJob`

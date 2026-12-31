@@ -2,6 +2,7 @@ import asyncio
 import dataclasses
 import json
 import logging
+from decimal import Decimal
 from pathlib import Path
 from typing import Any, Dict, Optional, Union
 
@@ -176,7 +177,7 @@ class AsyncBaseJob(BaseJob):
             async for message in self.socket:
                 logger.debug("Received raw message: %s", message)
                 try:
-                    response = json.loads(message)
+                    response = json.loads(message, parse_float=Decimal)
                 except json.JSONDecodeError as e:
                     logger.warning("Discarding malformed message: %s", e)
                     continue

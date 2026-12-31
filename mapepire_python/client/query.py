@@ -1,8 +1,9 @@
 import dataclasses
 import json
 import logging
+from decimal import Decimal
 from enum import Enum
-from typing import Any, Dict, Generic, Mapping, Optional, Sequence, TypeVar, Union
+from typing import Any, Dict, Generic, List, Mapping, Optional, Sequence, TypeVar, Union
 
 from mapepire_python.websocket import handle_ws_errors
 
@@ -20,6 +21,7 @@ from ..data_types import (
     SqlRequest,
 )
 from ..parameters import ISO_DATE, has_binary, has_date, to_bindable
+from ..results import convert_numbers
 from .sql_job import SQLJob
 
 T = TypeVar("T")
@@ -51,6 +53,7 @@ class Query(Generic[T]):
         self._rows_to_fetch: int = 100
         self.state: QueryState = QueryState.NOT_YET_RUN
         self._correlation_id: Optional[str] = None
+        self._columns: List[Dict[str, Any]] = []
 
     def __enter__(self):
         return self
@@ -70,7 +73,10 @@ class Query(Generic[T]):
         self.job.send(json.dumps(dataclasses.asdict(request)))
         if self.job._socket is None:
             raise RuntimeError("SQL Job not connected")
-        query_result: Dict[str, Any] = json.loads(self.job._socket.recv())
+        query_result: Dict[str, Any] = json.loads(self.job._socket.recv(), parse_float=Decimal)
+        # Only the first response of a query carries metadata; later pages reuse it.
+        self._columns = (query_result.get("metadata") or {}).get("columns") or self._columns
+        convert_numbers(query_result, self._columns)
         return query_result
 
     @handle_ws_errors

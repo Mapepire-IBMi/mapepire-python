@@ -9,6 +9,7 @@
 
 import os
 from dataclasses import dataclass, field, fields
+from decimal import Decimal
 from enum import Enum
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Union
 
@@ -64,6 +65,7 @@ class ServerTraceDest(Enum):
             return cls.FILE
         return cls.FILE
 
+
 class MessageType(Enum):
     CONNECT = "connect"
     SQL = "sql"
@@ -81,16 +83,17 @@ class MessageType(Enum):
     GET_TRACE_DATA = "gettracedata"
     EXIT = "exit"
 
+
 class ConnectionTechnique(Enum):
     TCP = "tcp"
     CLI = "cli"
+
 
 class ParameterMode(Enum):
     IN = "IN"
     OUT = "OUT"
     INOUT = "INOUT"
     UNKNOWN = "UNKNOWN"
-    
 
 
 @dataclass
@@ -130,9 +133,7 @@ class DaemonServer:
             if not val
         ]
         if missing:
-            raise ValueError(
-                f"Missing required environment variables: {', '.join(missing)}"
-            )
+            raise ValueError(f"Missing required environment variables: {', '.join(missing)}")
 
         assert host is not None
         assert user is not None
@@ -146,7 +147,9 @@ class DaemonServer:
             except FileNotFoundError:
                 raise ValueError(f"CA certificate file not found: {ca_path!r}")
             except PermissionError:
-                raise ValueError(f"Cannot read CA certificate file (permission denied): {ca_path!r}")
+                raise ValueError(
+                    f"Cannot read CA certificate file (permission denied): {ca_path!r}"
+                )
 
         return cls(host=host, user=user, password=password, port=port, ca=ca)
 
@@ -175,14 +178,13 @@ class ServerResponse:
 @dataclass
 class ConnectionResult(ServerResponse):
     job: str = ""
-    
 
 
 @dataclass_json
 @dataclass
 class VersionCheckResult(ServerResponse):
     build_date: str = ""
-    version: str  = ""
+    version: str = ""
 
 
 @dataclass_json
@@ -262,7 +264,7 @@ class ParameterResult:
     scale: int
     name: str
     ccsid: Optional[int] = None
-    value: Optional[Union[str, int, float, bool]] = None
+    value: Optional[Union[str, int, float, bool, Decimal]] = None
 
 
 @dataclass_json

@@ -501,7 +501,7 @@ The results object is a JSON object that contains the metadata and data from the
 - `has_results` field indicates whether the query returned any results
 - `update_count` field indicates the number of rows updated by the query (-1 if the query did not update any rows)
 - `metadata` field contains information about the columns returned by the query
-- `data` field contains the results of the query 
+- `data` field contains the results of the query. `DECIMAL`, `NUMERIC` and `DECFLOAT` values are `decimal.Decimal`, so pass `default=str` to `json.dumps()`
 - `is_done` field indicates whether the query has finished executing
 - `success` field indicates whether the query was successful. 
 

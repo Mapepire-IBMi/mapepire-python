@@ -327,3 +327,19 @@ def test_pep249_bind_parameter_types(expr, value, expected):
         cur = conn.execute(f"SELECT {expr}, {expected} FROM SYSIBM.SYSDUMMY1", [value])
         bound, literal = cur.fetchone()
         assert bound == literal
+
+
+def test_pep249_exact_numeric_types():
+    with connect(creds) as conn:
+        cur = conn.execute(
+            "SELECT CAST(12345678901234567.89 AS DECIMAL(19,2)), CAST(5 AS NUMERIC(5,0)), "
+            "CAST('1234567890123456789.012345' AS DECFLOAT(34)), CAST(1.5 AS DOUBLE) "
+            "FROM SYSIBM.SYSDUMMY1"
+        )
+        assert [repr(v) for v in cur.fetchone()] == [
+            "Decimal('12345678901234567.89')",
+            "Decimal('5')",
+            "Decimal('1234567890123456789.012345')",
+            "1.5",
+        ]
+        assert [col[1] for col in cur.description] == [Decimal, Decimal, Decimal, float]
